@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contact &amp; 24/7 Support | Athithi</title>
+  <meta name="description" content="Contact Athithi Hospitality 24/7 guest support desk for reservations, corporate events, or travel assistance.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="site-header" class="site-header"></header>
+
+  <section class="page-hero">
+    <h1 data-i18n="contact_page_title">Get in Touch With Us</h1>
+    <p data-i18n="contact_page_sub">Have a question about a booking, group event, or airport transfer? Our 24/7 desk is here to help.</p>
+  </section>
+
+  <main class="section-wrap">
+    <div class="contact-grid">
+      <div class="contact-info-card">
+        <h2>Athithi Concierge Desk</h2>
+        <p style="color:#d6e4dc;margin:0;">Reach our hospitality team anytime for instant booking help, custom itineraries, or feedback.</p>
+        <div class="contact-item"><span>📍</span><div><strong>Headquarters</strong><br><span data-i18n="footer_address">42 Marine Drive, Colaba, Mumbai 400001, India</span></div></div>
+        <div class="contact-item"><span>📞</span><div><strong>24/7 Helpline</strong><br><span data-i18n="footer_phone">+91 22 4890 7700</span></div></div>
+        <div class="contact-item"><span>✉️</span><div><strong>Email</strong><br><span data-i18n="footer_email">concierge@athithi.in</span></div></div>
+        <div class="contact-item"><span>🕒</span><div><strong>Working Hours</strong><br><span data-i18n="footer_hours">24/7 Guest Support Desk</span></div></div>
+      </div>
+
+      <div class="panel-card">
+        <h2 style="margin-top:0;font-family:'Playfair Display',Georgia,serif;" data-i18n="contact_form_title">Send Us a Message</h2>
+        <form class="form-grid" onsubmit="handleContactSubmit(event)">
+          <div class="form-row-2">
+            <div class="form-group">
+              <label data-i18n="modal_guest_name">Full Name</label>
+              <input type="text" id="cnt-name" required placeholder="Your Name">
+            </div>
+            <div class="form-group">
+              <label data-i18n="modal_guest_email">Email Address</label>
+              <input type="email" id="cnt-email" required placeholder="you@example.com">
+            </div>
+          </div>
+          <div class="form-group">
+            <label data-i18n="contact_subject">Subject</label>
+            <input type="text" id="cnt-subject" required placeholder="Reservation inquiry, Group booking, Feedback...">
+          </div>
+          <div class="form-group">
+            <label data-i18n="contact_message">Your Message</label>
+            <textarea id="cnt-message" rows="4" required placeholder="How can we help you?"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary" data-i18n="contact_send">Send Message</button>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script src="data.js"></script>
+  <script type="module" src="firebase-sync.js"></script>
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+  <script>
+    function handleContactSubmit(e) {
+      e.preventDefault();
+      StayEasyStore.saveContactMessage({
+        id: 'MSG-' + Date.now(),
+        name: document.getElementById('cnt-name').value.trim(),
+        email: document.getElementById('cnt-email').value.trim(),
+        subject: document.getElementById('cnt-subject').value.trim(),
+        message: document.getElementById('cnt-message').value.trim(),
+        date: getTodayISO(0)
+      });
+      e.target.reset();
+      showToast('Message received! Our 24/7 concierge desk will reply shortly.');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => initStayEasyPage('contact'));
+  </script>
+</body>
+</html>

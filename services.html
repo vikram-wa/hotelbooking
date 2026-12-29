@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hotel Services &amp; Amenities | Athithi</title>
+  <meta name="description" content="Explore Athithi hotel services: Room Booking, Restaurant & Food Services, 24/7 Room Service, Swimming Pool, Spa & Fitness Center, Free Wi-Fi, and Parking.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="site-header" class="site-header"></header>
+
+  <section class="page-hero">
+    <button type="button" class="page-hero-close" onclick="if (window.history.length > 1) { window.history.back(); } else { window.location.href = 'hotel.html'; }" aria-label="Close and go back">×</button>
+    <h1 id="services-hero-title" data-i18n="services_page_title">Signature Hotel Services &amp; Amenities</h1>
+    <p id="services-hero-sub" data-i18n="services_page_sub">Designed to make every moment of your stay effortless, indulgent, and memorable.</p>
+  </section>
+
+  <main>
+    <section class="section-wrap">
+      <div id="selected-service-detail"></div>
+      <div class="services-grid" id="services-page-grid"></div>
+    </section>
+
+    <section class="section-pale" id="service-inquiry">
+      <div class="section-wrap">
+        <div class="about-split">
+          <div>
+            <p class="eyebrow">24/7 Concierge &amp; Special Requests</p>
+            <h2 style="font-family:'Playfair Display',Georgia,serif;font-size:32px;margin:0 0 12px;" data-i18n="services_request_btn">Request Service / Inquiry</h2>
+            <p style="color:var(--muted);font-size:14.5px;margin-bottom:20px;">
+              Need airport pickup, a private poolside dinner, Ayurvedic spa appointment, or EV charging bay reservation? Send a quick request to our concierge team.
+            </p>
+            <div class="about-features">
+              <div class="about-feat-item">🍽️ Gourmet Multi-Cuisine Dining</div>
+              <div class="about-feat-item">🏊 Heated Infinity Pools</div>
+              <div class="about-feat-item">💆 Ayurvedic Spa &amp; Gym</div>
+              <div class="about-feat-item">🚗 Free Valet &amp; EV Parking</div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <form class="form-grid" onsubmit="submitServiceRequest(event)">
+              <div class="form-group">
+                <label>Select Service</label>
+                <select id="srv-req-type">
+                  <option value="srv-booking">Room Booking</option>
+                  <option value="srv-restaurant">Restaurant &amp; Food Services</option>
+                  <option value="srv-room-service">24/7 Room Service</option>
+                  <option value="srv-pool">Swimming Pool</option>
+                  <option value="srv-spa">Spa &amp; Fitness Center</option>
+                  <option value="srv-wifi">High-Speed Free Wi-Fi</option>
+                  <option value="srv-parking">Parking &amp; Valet Facilities</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Guest Name</label>
+                <input type="text" id="srv-req-name" required placeholder="Your Name">
+              </div>
+              <div class="form-group">
+                <label>Email or Phone</label>
+                <input type="text" id="srv-req-contact" required placeholder="+91 98230 11223">
+              </div>
+              <div class="form-group">
+                <label>Notes / Preferred Time</label>
+                <textarea id="srv-req-notes" rows="3" placeholder="Tell us your preferred date, time, or special request..."></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary" data-i18n="services_request_btn">Request Service / Inquiry</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script src="data.js"></script>
+  <script type="module" src="firebase-sync.js"></script>
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+  <script>
+    const SERVICE_IMAGES = {
+      'srv-booking': 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=900&q=85',
+      'srv-restaurant': 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=900&q=85',
+      'srv-room-service': 'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?auto=format&fit=crop&w=900&q=85',
+      'srv-pool': 'https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=900&q=85',
+      'srv-spa': 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=900&q=85',
+      'srv-wifi': 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=900&q=85',
+      'srv-parking': 'https://images.unsplash.com/photo-1506521781263-d8422e82f27a?auto=format&fit=crop&w=900&q=85',
+      'srv-concierge': 'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&w=900&q=85'
+    };
+
+    const SERVICE_HIGHLIGHTS = {
+      'srv-booking': ['Live room inventory & instant confirmation', 'Flexible check-in & free cancellation', 'Transparent pricing with GST invoice'],
+      'srv-restaurant': ['Multi-cuisine fine dining & regional specials', 'Complimentary gourmet breakfast buffet', 'Private candlelit & family dining options'],
+      'srv-room-service': ['24/7 in-room dining & hot beverages', 'Express laundry & pressing service', 'Dedicated housekeeping on request'],
+      'srv-pool': ['Temperature-controlled infinity pool', 'Dedicated kids splash zone & lifeguards', 'Poolside cabanas & mocktail bar'],
+      'srv-spa': ['Authentic Ayurvedic massages & therapies', 'Steam, sauna & relaxation lounge', 'Modern 24-hour cardio & strength gym'],
+      'srv-wifi': ['Gigabit fiber Wi-Fi across all rooms', 'Dedicated business & remote-work bandwidth', 'Seamless poolside & lobby coverage'],
+      'srv-parking': ['Complimentary covered valet parking', '24/7 CCTV & security patrol', 'EV fast-charging stations available'],
+      'srv-concierge': ['Private luxury sedan airport & station pickups', 'Personal butler & bespoke city tour planning', '24/7 priority travel desk support']
+    };
+
+    function buildServiceLuxuryCardHTML(srv, isSingleView) {
+      const title = getLocalizedField(srv, 'title');
+      const desc = getLocalizedField(srv, 'short');
+      const hours = getLocalizedField(srv, 'hours');
+      const highlights = SERVICE_HIGHLIGHTS[srv.id] || [];
+      return `
+        <div class="service-detail-banner service-detail-luxury">
+          <div class="service-detail-info">
+            <span class="service-detail-pill">✦ ${srv.included ? t('services_included') : t('services_ondemand')} • 🕒 ${hours}</span>
+            <h2>${title}</h2>
+            <p class="service-detail-desc">${desc}</p>
+            <div class="service-highlights-list">
+              ${highlights.map((item) => `<div class="service-hl-item"><span>✓</span><span>${item}</span></div>`).join('')}
+            </div>
+            <div class="service-detail-actions">
+              <button type="button" class="btn btn-accent btn-pill" onclick="openBookingModal()">${t('nav_book_stay')} →</button>
+              <a href="hotels.html" class="btn btn-outline btn-pill">${t('hotels_view_all')}</a>
+              ${isSingleView
+                ? `<a href="services.html" class="btn btn-outline btn-pill">← All Services</a>`
+                : `<a href="services.html?service=${srv.id}" class="btn btn-outline btn-pill">View Service →</a>`}
+            </div>
+          </div>
+          <div class="service-detail-media">
+            <img src="${SERVICE_IMAGES[srv.id] || SERVICE_IMAGES['srv-booking']}" alt="${title}" loading="lazy">
+            <span class="service-media-badge">★ 4.9/5 Guest Rated</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function buildServiceTrustGridHTML() {
+      return `
+        <div class="service-trust-grid">
+          <div class="service-trust-card">
+            <i>⚡</i>
+            <div>
+              <strong>Instant Confirmation</strong>
+              <span>Real-time availability &amp; zero waiting</span>
+            </div>
+          </div>
+          <div class="service-trust-card">
+            <i>🛡️</i>
+            <div>
+              <strong>120-Point Hygiene</strong>
+              <span>Certified luxury hospitality standards</span>
+            </div>
+          </div>
+          <div class="service-trust-card">
+            <i>🎩</i>
+            <div>
+              <strong>24/7 Royal Concierge</strong>
+              <span>Dedicated assistance throughout your stay</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderServicesPageView() {
+      const params = new URLSearchParams(window.location.search);
+      const serviceId = params.get('service');
+      const detailContainer = document.getElementById('selected-service-detail');
+      const gridContainer = document.getElementById('services-page-grid');
+      const inquirySection = document.getElementById('service-inquiry');
+      const heroTitle = document.getElementById('services-hero-title');
+      const heroSub = document.getElementById('services-hero-sub');
+
+      if (serviceId) {
+        const srv = HOTEL_SERVICES.find((s) => s.id === serviceId);
+        if (srv) {
+          const title = getLocalizedField(srv, 'title');
+          const desc = getLocalizedField(srv, 'short');
+
+          document.title = `${title} | Athithi`;
+          heroTitle.removeAttribute('data-i18n');
+          heroSub.removeAttribute('data-i18n');
+          heroTitle.textContent = title;
+          heroSub.textContent = desc;
+
+          detailContainer.innerHTML = buildServiceLuxuryCardHTML(srv, true) + buildServiceTrustGridHTML();
+
+          // Hide all other services and extra sections so ONLY this service opens
+          gridContainer.style.display = 'none';
+          gridContainer.innerHTML = '';
+          inquirySection.style.display = 'none';
+          return;
+        }
+      }
+
+      // Default overview: render all 8 services in the exact same luxury showcase layout
+      detailContainer.innerHTML =
+        HOTEL_SERVICES.map((srv) => buildServiceLuxuryCardHTML(srv, false)).join('') + buildServiceTrustGridHTML();
+      gridContainer.style.display = 'none';
+      gridContainer.innerHTML = '';
+      inquirySection.style.display = 'block';
+    }
+
+    function submitServiceRequest(e) {
+      e.preventDefault();
+      StayEasyStore.saveContactMessage({
+        id: 'SRV-' + Date.now(),
+        name: document.getElementById('srv-req-name').value.trim(),
+        email: document.getElementById('srv-req-contact').value.trim(),
+        subject: 'Service Request: ' + document.getElementById('srv-req-type').value,
+        message: document.getElementById('srv-req-notes').value.trim(),
+        date: getTodayISO(0)
+      });
+      e.target.reset();
+      showToast('Service request sent! Our concierge team will confirm shortly.');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initStayEasyPage('services');
+      renderServicesPageView();
+    });
+
+    window.onStayEasyLanguageChange = () => {
+      renderServicesPageView();
+    };
+  </script>
+</body>
+</html>

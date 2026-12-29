@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Customer Panel | Athithi</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="site-header" class="site-header"></header>
+
+  <div class="panel-shell">
+    <aside class="panel-sidebar" aria-label="Customer Panel Sidebar">
+      <div class="sidebar-brand-box">
+        <strong id="cust-sidebar-name">Guest Account</strong>
+        <span data-i18n="nav_customer_panel">Customer Panel</span>
+      </div>
+
+      <div class="sidebar-group-label">Dashboard</div>
+      <button type="button" class="sidebar-link active" data-tab="bookings" onclick="switchCustTab('bookings', this)">📋 <span data-i18n="cust_tab_bookings">My Bookings</span></button>
+      <button type="button" class="sidebar-link" data-tab="availability" onclick="switchCustTab('availability', this)">🔍 <span data-i18n="cust_tab_avail">Availability Checker</span></button>
+      <button type="button" class="sidebar-link" data-tab="payments" onclick="switchCustTab('payments', this)">💳 <span>Payments &amp; Invoices</span></button>
+      <button type="button" class="sidebar-link" data-tab="requests" onclick="switchCustTab('requests', this)">🛎️ <span>Room Service</span></button>
+      <button type="button" class="sidebar-link" data-tab="wishlist" onclick="switchCustTab('wishlist', this)">♥ <span data-i18n="cust_tab_wishlist">Saved Wishlist</span></button>
+      <button type="button" class="sidebar-link" data-tab="profile" onclick="switchCustTab('profile', this)">👤 <span data-i18n="cust_tab_profile">My Profile</span></button>
+
+      <div class="sidebar-group-label">Explore</div>
+      <a href="hotels.html" class="sidebar-link">🏨 <span data-i18n="nav_hotels">Hotels</span></a>
+      <a href="hotel.html" class="sidebar-link">🏠 <span data-i18n="nav_home">Home</span></a>
+      <button type="button" class="sidebar-link danger" id="cust-logout-btn" style="display:none;margin-top:auto;" onclick="logoutUser()">🚪 <span data-i18n="nav_logout">Logout</span></button>
+    </aside>
+
+    <main class="panel-main">
+      <div class="dash-header">
+        <div>
+          <h1 data-i18n="cust_panel_title">Customer Dashboard</h1>
+          <p data-i18n="cust_panel_sub">Manage your reservations, track booking status, check availability, and share reviews.</p>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline" onclick="openReviewModal()" data-i18n="reviews_add_btn">Write a Review</button>
+          <button type="button" class="btn btn-accent" onclick="openBookingModal()" data-i18n="nav_book_stay">Book a Stay</button>
+        </div>
+      </div>
+
+      <div id="cust-workspace" style="display:none;">
+        <div class="kpi-grid" id="cust-kpis"></div>
+        <div id="cust-tab-content"></div>
+      </div>
+    </main>
+  </div>
+
+  <footer id="site-footer"></footer>
+
+  <script src="data.js"></script>
+  <script type="module" src="firebase-sync.js"></script>
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+  <script>
+    let currentCustTab = 'bookings';
+
+    function getCustomerBookings() {
+      const user = StayEasyStore.getCurrentUser();
+      const all = StayEasyStore.getBookings();
+      if (!user) return all;
+      const mine = all.filter((b) => b.guestEmail.toLowerCase() === user.email.toLowerCase());
+      return mine.length ? mine : all;
+    }
+
+    function renderCustomerKPIs() {
+      const bookings = getCustomerBookings();
+      const active = bookings.filter((b) => b.status === 'Confirmed' || b.status === 'Checked-In').length;
+      const spent = bookings.filter((b) => b.status !== 'Cancelled').reduce((s, b) => s + Number(b.totalAmount || 0), 0);
+      const saved = StayEasyStore.getWishlist().length;
+
+      document.getElementById('cust-kpis').innerHTML = `
+        <div class="kpi-card"><span>Total Bookings</span><strong>${bookings.length}</strong></div>
+        <div class="kpi-card"><span>Active / Upcoming</span><strong>${active}</strong></div>
+        <div class="kpi-card"><span>Saved Hotels</span><strong>${saved}</strong></div>
+        <div class="kpi-card"><span>Total Spent</span><strong>${formatINR(spent)}</strong></div>
+      `;
+      updateCustNotifBadge();
+    }
+
+    function getCustomerEmail() {
+      const user = StayEasyStore.getCurrentUser();
+      return (user && user.email ? user.email : 'customer@athithi.in').toLowerCase();
+    }
+
+    function getCustomerNotifications() {
+      const email = getCustomerEmail();
+      return StayEasyStore.getNotifications().filter(
+        (n) => !n.guestEmail || n.guestEmail === 'all' || n.guestEmail.toLowerCase() === email
+      );
+    }
+
+    function updateCustNotifBadge() {
+      const badge = document.getElementById('cust-notif-badge');
+      if (!badge) return;
+      const unread = getCustomerNotifications().filter((n) => !n.read).length;
+      badge.textContent = unread;
+      badge.style.display = unread > 0 ? 'inline-flex' : 'none';
+    }
+
+    function switchCustTab(tab, btn) {
+      currentCustTab = tab;
+      document.querySelectorAll('.panel-sidebar .sidebar-link[data-tab]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.tab === tab);
+      });
+      const mainEl = document.querySelector('.panel-main');
+      if (mainEl) {
+        mainEl.classList.toggle('profile-active', tab === 'profile');
+        mainEl.scrollTop = 0;
+      }
+      renderCustTab();
+    }
+
+    function renderCustTab() {
+      const box = document.getElementById('cust-tab-content');
+      if (currentCustTab === 'bookings') {
+        const bookings = getCustomerBookings();
+        box.innerHTML = `
+          <div class="panel-card table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Booking ID</th>
+                  <th>Hotel &amp; Room</th>
+                  <th>Dates</th>
+                  <th>Total</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${bookings
+                  .map(
+                    (b) => `
+                  <tr>
+                    <td><strong>${b.id}</strong><br><span style="font-size:12px;color:var(--muted);">${b.paymentMethod}</span></td>
+                    <td><strong>${b.hotelName}</strong><br><span style="font-size:12px;color:var(--muted);">${b.roomType}</span></td>
+                    <td>${b.checkIn} → ${b.checkOut}<br><span style="font-size:12px;color:var(--muted);">${b.nights} nights</span></td>
+                    <td><strong>${formatINR(b.totalAmount)}</strong></td>
+                    <td><span class="status-badge status-${b.status}">${b.status}</span></td>
+                    <td>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-outline btn-sm" onclick="openReceiptModal('${b.id}')" data-i18n="cust_receipt_btn">View Receipt</button>
+                        ${
+                          b.status === 'Confirmed' || b.status === 'Pending'
+                            ? `<button type="button" class="btn btn-sm" style="background:#fdecec;color:#b42318;" onclick="cancelCustBooking('${b.id}')" data-i18n="cust_cancel_btn">Cancel Booking</button>`
+                            : ''
+                        }
+                      </div>
+                    </td>
+                  </tr>`
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else if (currentCustTab === 'availability') {
+        const hotels = StayEasyStore.getHotels();
+        box.innerHTML = `
+          <div class="panel-card avail-card">
+            <div class="avail-banner">
+              <div>
+                <span class="auth-brand-pill" style="color:#f3d28a;">Live Inventory</span>
+                <h3>Live Room Availability Checker</h3>
+                <p>Select a property and stay dates to check real-time room availability.</p>
+              </div>
+              <span class="avail-live-pill"><span class="avail-live-dot"></span> Real-Time Sync</span>
+            </div>
+
+            <div class="avail-form-body">
+              <div class="avail-form-grid">
+                <div class="form-group">
+                  <label for="chk-hotel">Select Hotel / Property</label>
+                  <select id="chk-hotel">${hotels.map((h) => `<option value="${h.id}">${getLocalizedField(h, 'name')} (${getLocalizedField(h, 'location')})</option>`).join('')}</select>
+                </div>
+                <div class="form-group">
+                  <label for="chk-in">Check-In Date</label>
+                  <input type="date" id="chk-in" value="${getTodayISO(1)}">
+                </div>
+                <div class="form-group">
+                  <label for="chk-out">Check-Out Date</label>
+                  <input type="date" id="chk-out" value="${getTodayISO(3)}">
+                </div>
+                <button type="button" class="btn btn-primary avail-check-btn" onclick="runAvailCheck()">Check Now</button>
+              </div>
+              <div id="chk-result"></div>
+            </div>
+          </div>
+        `;
+        runAvailCheck();
+      } else if (currentCustTab === 'payments') {
+        const bookings = getCustomerBookings();
+        const totalPaid = bookings.filter((b) => b.status !== 'Cancelled').reduce((s, b) => s + Number(b.totalAmount || 0), 0);
+        const pendingRefunds = bookings.filter((b) => b.status === 'Cancelled' && (b.refundStatus || 'Refund Pending') !== 'Refunded').length;
+        const completedRefunds = bookings.filter((b) => b.refundStatus === 'Refunded').length;
+        box.innerHTML = `
+          <div class="panel-card" style="margin-bottom:18px;">
+            <div class="admin-table-head">
+              <div>
+                <span class="report-eyebrow">Billing &amp; GST</span>
+                <h3>Payments, Refunds &amp; GST Invoices</h3>
+              </div>
+              <span class="report-badge">${bookings.length} Transactions</span>
+            </div>
+            <div class="cust-mini-stats">
+              <div class="cust-mini-stat"><span>Net Paid</span><strong>${formatINR(totalPaid)}</strong></div>
+              <div class="cust-mini-stat"><span>Pending Refunds</span><strong>${pendingRefunds}</strong></div>
+              <div class="cust-mini-stat"><span>Completed Refunds</span><strong>${completedRefunds}</strong></div>
+            </div>
+          </div>
+          <div class="panel-card table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Invoice / Booking</th>
+                  <th>Hotel</th>
+                  <th>Method</th>
+                  <th>Amount (incl. GST)</th>
+                  <th>Payment / Refund Status</th>
+                  <th>GST Invoice</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${bookings
+                  .map((b) => {
+                    const payBadge =
+                      b.status === 'Cancelled'
+                        ? b.refundStatus === 'Refunded'
+                          ? '<span class="status-badge status-Completed">Refunded</span>'
+                          : '<span class="status-badge status-Pending">Refund Pending</span>'
+                        : `<span class="status-badge status-Confirmed">${b.paymentStatus || 'Paid'}</span>`;
+                    return `
+                  <tr>
+                    <td><strong>INV-${b.id}</strong><br><span style="font-size:12px;color:var(--muted);">${b.createdAt || b.checkIn}</span></td>
+                    <td><strong>${b.hotelName}</strong><br><span style="font-size:12px;color:var(--muted);">${b.roomType}</span></td>
+                    <td>${b.paymentMethod || 'UPI'}</td>
+                    <td><strong>${formatINR(b.totalAmount)}</strong></td>
+                    <td>${payBadge}</td>
+                    <td><button type="button" class="btn btn-outline btn-sm" onclick="openGstInvoiceModal('${b.id}')">📄 GST Invoice (PDF)</button></td>
+                  </tr>`;
+                  })
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else if (currentCustTab === 'offers') {
+        const bookings = getCustomerBookings();
+        const spent = bookings.filter((b) => b.status !== 'Cancelled').reduce((s, b) => s + Number(b.totalAmount || 0), 0);
+        const points = Math.round(spent / 100) + 250;
+        const tier = points >= 1000 ? 'Platinum Member' : points >= 400 ? 'Gold Member' : 'Silver Member';
+        const coupons = StayEasyStore.getCoupons().filter((c) => c.active);
+        box.innerHTML = `
+          <div class="loyalty-hero-card">
+            <div>
+              <span class="auth-brand-pill" style="color:#f3d28a;">Athithi Club Rewards</span>
+              <h3>${points.toLocaleString('en-IN')} Club Points</h3>
+              <p>Current Tier: <strong>${tier}</strong> • Earn 1 Point per ₹100 spent on stays.</p>
+            </div>
+            <div class="loyalty-tier-pill">✦ ${tier}</div>
+          </div>
+          <div class="panel-card" style="margin-top:18px;">
+            <div class="admin-table-head">
+              <div>
+                <span class="report-eyebrow">Active Promotions</span>
+                <h3>Available Promo Codes &amp; Coupons</h3>
+              </div>
+              <span class="report-badge">${coupons.length} Active</span>
+            </div>
+            <div class="coupon-grid">
+              ${
+                coupons.length
+                  ? coupons
+                      .map(
+                        (c) => `
+                  <div class="coupon-card">
+                    <div class="coupon-top">
+                      <span class="coupon-discount">${c.discountLabel}</span>
+                      <span style="font-size:12px;color:var(--muted);">Valid till ${c.validTill}</span>
+                    </div>
+                    <h4>${c.title}</h4>
+                    <p>${c.description}</p>
+                    <div class="coupon-code-row">
+                      <code>${c.code}</code>
+                      <button type="button" class="btn btn-primary btn-sm" onclick="copyCouponCode('${c.code}')">Copy Code</button>
+                    </div>
+                  </div>`
+                      )
+                      .join('')
+                  : '<p style="color:var(--muted);">No active coupons right now.</p>'
+              }
+            </div>
+          </div>
+        `;
+      } else if (currentCustTab === 'requests') {
+        const bookings = getCustomerBookings();
+        const email = getCustomerEmail();
+        const requests = StayEasyStore.getRequests().filter((r) => (r.guestEmail || '').toLowerCase() === email);
+        box.innerHTML = `
+          <div class="cust-split-grid">
+            <div class="panel-card">
+              <div class="admin-table-head">
+                <div>
+                  <span class="report-eyebrow">Concierge Desk</span>
+                  <h3>New Room Service / Special Request</h3>
+                </div>
+              </div>
+              <form onsubmit="submitCustRequest(event)" class="cust-stack-form">
+                <div class="form-group">
+                  <label for="req-booking">Select Booking</label>
+                  <select id="req-booking" required>
+                    ${bookings.map((b) => `<option value="${b.id}">${b.id} — ${b.hotelName} (${b.checkIn})</option>`).join('')}
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="req-type">Request Type</label>
+                  <select id="req-type" required>
+                    <option value="Extra Bed / Pillows">Extra Bed / Pillows</option>
+                    <option value="Airport Pickup">Airport Pickup</option>
+                    <option value="Early Check-In">Early Check-In / Late Check-Out</option>
+                    <option value="In-Room Dining / Food">In-Room Dining / Food</option>
+                    <option value="Spa & Wellness">Spa &amp; Wellness Slot</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="req-time">Preferred Time</label>
+                  <input type="text" id="req-time" placeholder="e.g. 07:30 PM or On Arrival" required>
+                </div>
+                <div class="form-group">
+                  <label for="req-notes">Details / Instructions</label>
+                  <textarea id="req-notes" rows="2" placeholder="Flight number, dietary notes, room preferences..." required></textarea>
+                </div>
+                <button type="submit" class="btn btn-accent">Send Request to Hotel</button>
+              </form>
+            </div>
+            <div class="panel-card">
+              <div class="admin-table-head">
+                <div>
+                  <span class="report-eyebrow">Live Tracker</span>
+                  <h3>My Service Requests</h3>
+                </div>
+                <span class="report-badge">${requests.length} Total</span>
+              </div>
+              <div class="cust-list-stack">
+                ${
+                  requests.length
+                    ? requests
+                        .map(
+                          (r) => `
+                    <div class="cust-item-card">
+                      <div class="cust-item-head">
+                        <strong>${r.type}</strong>
+                        <span class="status-badge status-${r.status === 'Completed' ? 'Completed' : r.status === 'In Progress' ? 'Confirmed' : 'Pending'}">${r.status}</span>
+                      </div>
+                      <p class="cust-item-meta">${r.bookingId} • ${r.hotelName} • Preferred: ${r.preferredTime}</p>
+                      <p style="margin:6px 0 0;font-size:13.5px;">${r.notes}</p>
+                      ${r.adminNote ? `<div class="cust-admin-reply"><strong>Hotel Update:</strong> ${r.adminNote}</div>` : ''}
+                    </div>`
+                        )
+                        .join('')
+                    : '<p style="color:var(--muted);">No room service requests submitted yet.</p>'
+                }
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (currentCustTab === 'reviews') {
+        const user = StayEasyStore.getCurrentUser();
+        const myName = (user && user.name ? user.name : 'Aarav Deshmukh').toLowerCase();
+        const allReviews = StayEasyStore.getReviews();
+        const myReviews = allReviews.filter((r) => (r.guestName || '').toLowerCase() === myName);
+        box.innerHTML = `
+          <div class="panel-card">
+            <div class="admin-table-head">
+              <div>
+                <span class="report-eyebrow">Guest Feedback</span>
+                <h3>My Reviews (${myReviews.length})</h3>
+              </div>
+              <button type="button" class="btn btn-accent btn-sm" onclick="openReviewModal()">+ Write New Review</button>
+            </div>
+            <div class="cust-list-stack">
+              ${
+                myReviews.length
+                  ? myReviews
+                      .map(
+                        (r) => `
+                  <div class="cust-item-card" id="my-rev-${r.id}">
+                    <div class="cust-item-head">
+                      <div>
+                        <strong>${r.hotelName}</strong>
+                        <span style="margin-left:8px;color:#b47b16;font-weight:700;">★ ${r.rating}/5</span>
+                      </div>
+                      <span style="font-size:12px;color:var(--muted);">${r.date}</span>
+                    </div>
+                    <p style="margin:8px 0 12px;font-size:14px;line-height:1.5;">${r.comment}</p>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                      <button type="button" class="btn btn-outline btn-sm" onclick="toggleEditCustReview('${r.id}')">✏️ Edit</button>
+                      <button type="button" class="btn btn-sm" style="background:#fdecec;color:#b42318;" onclick="deleteCustReview('${r.id}')">🗑️ Delete</button>
+                    </div>
+                    <form id="edit-rev-form-${r.id}" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);" onsubmit="saveCustReviewEdit(event, '${r.id}')">
+                      <div style="display:grid;grid-template-columns:140px 1fr;gap:10px;align-items:start;">
+                        <select id="edit-rev-rating-${r.id}">
+                          ${[5, 4, 3, 2, 1].map((n) => `<option value="${n}" ${Number(r.rating) === n ? 'selected' : ''}>${n} Stars</option>`).join('')}
+                        </select>
+                        <textarea id="edit-rev-comment-${r.id}" rows="2" required>${r.comment}</textarea>
+                      </div>
+                      <div style="margin-top:8px;display:flex;gap:8px;justify-content:flex-end;">
+                        <button type="button" class="btn btn-outline btn-sm" onclick="toggleEditCustReview('${r.id}')">Cancel</button>
+                        <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+                      </div>
+                    </form>
+                  </div>`
+                      )
+                      .join('')
+                  : '<p style="color:var(--muted);">You have not posted any reviews yet. Share your stay experience!</p>'
+              }
+            </div>
+          </div>
+        `;
+      } else if (currentCustTab === 'notifications') {
+        const notifs = getCustomerNotifications();
+        box.innerHTML = `
+          <div class="panel-card">
+            <div class="admin-table-head">
+              <div>
+                <span class="report-eyebrow">Inbox &amp; Alerts</span>
+                <h3>Notifications &amp; Price Alerts</h3>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="markAllCustNotifsRead()">✓ Mark All Read</button>
+              </div>
+            </div>
+            <div class="cust-list-stack">
+              ${
+                notifs.length
+                  ? notifs
+                      .map(
+                        (n) => `
+                  <div class="cust-notif-item ${n.read ? '' : 'is-unread'}">
+                    <div class="cust-item-head">
+                      <div>
+                        <span class="notif-cat-pill">${n.category || 'Alert'}</span>
+                        <strong style="margin-left:6px;">${n.title}</strong>
+                      </div>
+                      <span style="font-size:12px;color:var(--muted);">${n.date}</span>
+                    </div>
+                    <p style="margin:6px 0 0;font-size:13.5px;color:var(--text);">${n.message}</p>
+                    ${
+                      !n.read
+                        ? `<div style="margin-top:8px;"><button type="button" class="btn btn-outline btn-sm" onclick="markCustNotifRead('${n.id}')">Mark as Read</button></div>`
+                        : ''
+                    }
+                  </div>`
+                      )
+                      .join('')
+                  : '<p style="color:var(--muted);">No notifications yet.</p>'
+              }
+            </div>
+          </div>
+        `;
+      } else if (currentCustTab === 'support') {
+        const email = getCustomerEmail();
+        const tickets = StayEasyStore.getTickets().filter((t) => (t.guestEmail || '').toLowerCase() === email);
+        box.innerHTML = `
+          <div class="cust-split-grid">
+            <div class="panel-card">
+              <div class="admin-table-head">
+                <div>
+                  <span class="report-eyebrow">24/7 Guest Care</span>
+                  <h3>Raise a Support Ticket</h3>
+                </div>
+              </div>
+              <form onsubmit="submitSupportTicket(event)" class="cust-stack-form">
+                <div class="form-group">
+                  <label for="tkt-cat">Category</label>
+                  <select id="tkt-cat" required>
+                    <option value="Booking Issue">Booking Issue</option>
+                    <option value="Payment / Refund">Payment / Refund</option>
+                    <option value="Room & Amenities">Room &amp; Amenities</option>
+                    <option value="Account / Other">Account / Other</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="tkt-subj">Subject</label>
+                  <input type="text" id="tkt-subj" placeholder="Brief summary of your issue" required>
+                </div>
+                <div class="form-group">
+                  <label for="tkt-msg">Message</label>
+                  <textarea id="tkt-msg" rows="3" placeholder="Describe how our team can help you..." required></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">Submit Support Ticket</button>
+              </form>
+
+              <div class="faq-box">
+                <h4>Quick FAQs</h4>
+                <details>
+                  <summary>How long does a cancellation refund take?</summary>
+                  <p>Refunds are initiated immediately on cancellation and credited to your original payment method within 3–5 business days.</p>
+                </details>
+                <details>
+                  <summary>How do I download my GST Tax Invoice?</summary>
+                  <p>Go to <strong>Payments &amp; Invoices</strong> and click <strong>GST Invoice (PDF)</strong>, then choose Print / Save as PDF.</p>
+                </details>
+                <details>
+                  <summary>Can I request early check-in or airport pickup?</summary>
+                  <p>Yes! Use the <strong>Room Service</strong> tab to send your preferred time directly to the hotel concierge.</p>
+                </details>
+              </div>
+            </div>
+
+            <div class="panel-card">
+              <div class="admin-table-head">
+                <div>
+                  <span class="report-eyebrow">Ticket History</span>
+                  <h3>My Support Tickets</h3>
+                </div>
+                <span class="report-badge">${tickets.length} Tickets</span>
+              </div>
+              <div class="cust-list-stack">
+                ${
+                  tickets.length
+                    ? tickets
+                        .map(
+                          (tk) => `
+                    <div class="cust-item-card">
+                      <div class="cust-item-head">
+                        <strong>${tk.id} • ${tk.subject}</strong>
+                        <span class="status-badge status-${tk.status === 'Resolved' ? 'Completed' : tk.status === 'In Progress' ? 'Confirmed' : 'Pending'}">${tk.status}</span>
+                      </div>
+                      <p class="cust-item-meta">${tk.category} • ${tk.createdAt}</p>
+                      <p style="margin:6px 0 0;font-size:13.5px;">${tk.message}</p>
+                      ${tk.adminReply ? `<div class="cust-admin-reply"><strong>Support Reply:</strong> ${tk.adminReply}</div>` : '<p style="margin:8px 0 0;font-size:12px;color:var(--muted);">Awaiting support team response...</p>'}
+                    </div>`
+                        )
+                        .join('')
+                    : '<p style="color:var(--muted);">No support tickets raised yet.</p>'
+                }
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (currentCustTab === 'wishlist') {
+        const savedIds = StayEasyStore.getWishlist();
+        const savedHotels = StayEasyStore.getHotels().filter((h) => savedIds.includes(h.id));
+        if (!savedHotels.length) {
+          box.innerHTML = `<div class="panel-card" data-i18n="wishlist_empty">${t('wishlist_empty')}</div>`;
+        } else {
+          box.innerHTML = `<div class="hotel-grid">${savedHotels.map(renderHotelCardHTML).join('')}</div>`;
+        }
+      } else if (currentCustTab === 'profile') {
+        const user = StayEasyStore.getCurrentUser() || { name: 'Aarav Deshmukh', email: 'customer@athithi.in', phone: '+91 98230 11223' };
+        const initials = (user.name || 'G').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+        const roomPref = user.roomPref || 'King Size Bed • High Floor';
+        const mealPref = user.mealPref || 'No Preference';
+        box.innerHTML = `
+          <div class="panel-card profile-card">
+            <div class="profile-banner">
+              <div class="profile-banner-left">
+                <div class="profile-avatar">${initials}</div>
+                <div class="profile-banner-info">
+                  <h3>${user.name || 'Guest User'}</h3>
+                  <p>${user.email}</p>
+                </div>
+              </div>
+              <span class="profile-tier-badge">✦ Athithi Gold Member</span>
+            </div>
+
+            <form class="profile-form-body" onsubmit="saveGuestProfile(event)">
+              <div class="profile-section-title">Personal Details</div>
+              <div class="profile-form-grid">
+                <div class="form-group">
+                  <label for="prof-name">Full Name</label>
+                  <input type="text" id="prof-name" required value="${user.name || ''}">
+                </div>
+                <div class="form-group">
+                  <label for="prof-email">Email Address</label>
+                  <input type="email" id="prof-email" value="${user.email || ''}" readonly>
+                </div>
+                <div class="form-group">
+                  <label for="prof-phone">Phone Number</label>
+                  <input type="tel" id="prof-phone" value="${user.phone || '+91 98230 11223'}" placeholder="+91 98230 11223">
+                </div>
+                <div class="form-group">
+                  <label for="prof-dob">Date of Birth</label>
+                  <input type="date" id="prof-dob" value="${user.dob || ''}">
+                </div>
+                <div class="form-group">
+                  <label for="prof-city">City / Address</label>
+                  <input type="text" id="prof-city" value="${user.city || ''}" placeholder="e.g. Pune, Maharashtra">
+                </div>
+                <div class="form-group">
+                  <label for="prof-id-type">Preferred ID Document</label>
+                  <input type="text" id="prof-id-type" value="${user.idDoc || ''}" placeholder="e.g. Aadhaar / Passport">
+                </div>
+              </div>
+
+              <div class="profile-section-title">Stay &amp; Hospitality Preferences</div>
+              <div class="profile-form-grid">
+                <div class="form-group">
+                  <label for="prof-room-pref">Preferred Room Style</label>
+                  <select id="prof-room-pref">
+                    <option value="King Size Bed • High Floor" ${roomPref === 'King Size Bed • High Floor' ? 'selected' : ''}>King Size Bed • High Floor</option>
+                    <option value="Twin Beds • Pool View" ${roomPref === 'Twin Beds • Pool View' ? 'selected' : ''}>Twin Beds • Pool View</option>
+                    <option value="Suite • Quiet Wing" ${roomPref === 'Suite • Quiet Wing' ? 'selected' : ''}>Suite • Quiet Wing</option>
+                    <option value="Garden View • Ground Floor" ${roomPref === 'Garden View • Ground Floor' ? 'selected' : ''}>Garden View • Ground Floor</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="prof-meal-pref">Dietary Preference</label>
+                  <select id="prof-meal-pref">
+                    <option value="No Preference" ${mealPref === 'No Preference' ? 'selected' : ''}>No Preference</option>
+                    <option value="Vegetarian" ${mealPref === 'Vegetarian' ? 'selected' : ''}>Vegetarian</option>
+                    <option value="Jain" ${mealPref === 'Jain' ? 'selected' : ''}>Jain</option>
+                    <option value="Vegan" ${mealPref === 'Vegan' ? 'selected' : ''}>Vegan</option>
+                    <option value="Gluten-Free" ${mealPref === 'Gluten-Free' ? 'selected' : ''}>Gluten-Free</option>
+                  </select>
+                </div>
+                <div class="form-group full-span">
+                  <label for="prof-notes">Special Requests / Notes</label>
+                  <textarea id="prof-notes" rows="1" placeholder="e.g. Early check-in preferred, extra pillows, airport pickup...">${user.notes || ''}</textarea>
+                </div>
+              </div>
+
+              <div class="profile-actions">
+                <span style="font-size:12.5px;color:var(--muted);">Changes sync directly with your Athithi account.</span>
+                <button type="submit" class="btn btn-primary profile-save-btn">Save Profile</button>
+              </div>
+            </form>
+          </div>
+        `;
+      }
+      applyTranslations();
+    }
+
+    function runAvailCheck() {
+      const hid = document.getElementById('chk-hotel').value;
+      const ci = document.getElementById('chk-in').value;
+      const co = document.getElementById('chk-out').value;
+      const res = checkHotelAvailability(hid, ci, co);
+      const out = document.getElementById('chk-result');
+      if (res.available) {
+        out.innerHTML = `
+          <div class="avail-result-box is-available">
+            <div class="avail-result-left">
+              <div class="avail-result-icon">?</div>
+              <div>
+                <strong>Good news! ${res.roomsLeft} rooms available</strong>
+                <span>Stay dates: ${ci} → ${co}</span>
+              </div>
+            </div>
+            <button type="button" class="btn btn-accent btn-sm" onclick="openBookingModal('${hid}')">Book Now ?</button>
+          </div>
+        `;
+      } else {
+        out.innerHTML = `
+          <div class="avail-result-box is-unavailable">
+            <div class="avail-result-left">
+              <div class="avail-result-icon">?</div>
+              <div>
+                <strong>Sorry, no rooms available for these dates</strong>
+                <span>Try selecting different check-in or check-out dates.</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function saveGuestProfile(e) {
+      e.preventDefault();
+      const current = StayEasyStore.getCurrentUser();
+      if (!current) return;
+      const updated = {
+        ...current,
+        name: document.getElementById('prof-name').value.trim() || current.name,
+        phone: document.getElementById('prof-phone').value.trim(),
+        dob: document.getElementById('prof-dob').value,
+        city: document.getElementById('prof-city').value.trim(),
+        roomPref: document.getElementById('prof-room-pref').value,
+        mealPref: document.getElementById('prof-meal-pref').value,
+        idDoc: document.getElementById('prof-id-type').value.trim(),
+        notes: document.getElementById('prof-notes').value.trim()
+      };
+      const users = StayEasyStore.getUsers().map((u) => (u.email.toLowerCase() === updated.email.toLowerCase() ? updated : u));
+      StayEasyStore.saveUsers(users);
+      StayEasyStore.setCurrentUser(updated);
+      document.getElementById('cust-sidebar-name').textContent = updated.name;
+      showToast('Profile updated successfully!');
+      renderCustTab();
+    }
+
+    function cancelCustBooking(id) {
+      const bookings = StayEasyStore.getBookings().map((b) =>
+        b.id === id ? { ...b, status: 'Cancelled', refundStatus: 'Refund Pending' } : b
+      );
+      StayEasyStore.saveBookings(bookings);
+      StayEasyStore.pushNotification({
+        guestEmail: getCustomerEmail(),
+        category: 'Refund',
+        title: `Booking Cancelled: ${id}`,
+        message: `Your cancellation for ${id} is recorded. Refund is currently Pending and will be processed shortly.`
+      });
+      showToast('Booking ' + id + ' cancelled. Refund initiated.');
+      renderCustomerKPIs();
+      renderCustTab();
+    }
+
+    function openGstInvoiceModal(bookingId) {
+      ensureGlobalModals();
+      const b = StayEasyStore.getBookings().find((x) => x.id === bookingId);
+      if (!b) return;
+      const total = Number(b.totalAmount || 0);
+      const baseAmount = Math.round(total / 1.18);
+      const gstTotal = total - baseAmount;
+      const cgst = Math.round(gstTotal / 2);
+      const sgst = gstTotal - cgst;
+      document.getElementById('receipt-modal-body').innerHTML = `
+        <div class="gst-invoice-sheet">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid var(--border);padding-bottom:12px;margin-bottom:14px;">
+            <div>
+              <h4 style="margin:0;color:var(--green);font-size:20px;">ATHITHI HOSPITALITY PVT. LTD.</h4>
+              <p style="margin:2px 0 0;font-size:12px;color:var(--muted);">GSTIN: 27AABCA8921F1Z5 • SAC: 996311</p>
+            </div>
+            <div style="text-align:right;">
+              <strong style="font-size:13px;">TAX INVOICE</strong><br>
+              <span style="font-size:12px;color:var(--muted);">INV-${b.id}</span>
+            </div>
+          </div>
+          <div class="price-summary-box">
+            <div class="price-row"><span>Billed To</span><strong>${b.guestName}</strong></div>
+            <div class="price-row"><span>Property</span><strong>${b.hotelName} (${b.roomType})</strong></div>
+            <div class="price-row"><span>Stay Period</span><span>${b.checkIn} → ${b.checkOut} (${b.nights} nights)</span></div>
+            <div class="price-row"><span>Taxable Room Tariff</span><span>${formatINR(baseAmount)}</span></div>
+            <div class="price-row"><span>CGST (9%)</span><span>${formatINR(cgst)}</span></div>
+            <div class="price-row"><span>SGST (9%)</span><span>${formatINR(sgst)}</span></div>
+            <div class="price-row"><span>Payment Method</span><span>${b.paymentMethod || 'UPI'} (${b.status === 'Cancelled' ? (b.refundStatus || 'Refund Pending') : (b.paymentStatus || 'Paid')})</span></div>
+            <div class="price-row total"><span>Grand Total</span><span>${formatINR(total)}</span></div>
+          </div>
+          <div style="display:flex;gap:10px;margin-top:14px;">
+            <button type="button" class="btn btn-primary" style="flex:1;" onclick="window.print()">🖨️ Print / Save PDF</button>
+            <button type="button" class="btn btn-outline" style="flex:1;" onclick="closeModal('receipt-modal')">Close</button>
+          </div>
+        </div>
+      `;
+      document.getElementById('receipt-modal').classList.add('open');
+    }
+
+    function copyCouponCode(code) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).catch(() => {});
+      }
+      showToast(`Coupon ${code} copied! Apply it at checkout.`);
+    }
+
+    function submitCustRequest(e) {
+      e.preventDefault();
+      const user = StayEasyStore.getCurrentUser() || { name: 'Aarav Deshmukh', email: 'customer@athithi.in' };
+      const bookingId = document.getElementById('req-booking').value;
+      const booking = StayEasyStore.getBookings().find((b) => b.id === bookingId);
+      const requests = StayEasyStore.getRequests();
+      requests.unshift({
+        id: 'REQ-' + Math.floor(100 + Math.random() * 900),
+        bookingId,
+        hotelName: booking ? booking.hotelName : 'Athithi Property',
+        guestName: user.name,
+        guestEmail: user.email,
+        type: document.getElementById('req-type').value,
+        preferredTime: document.getElementById('req-time').value.trim(),
+        notes: document.getElementById('req-notes').value.trim(),
+        status: 'Pending',
+        adminNote: '',
+        createdAt: getTodayISO(0)
+      });
+      StayEasyStore.saveRequests(requests);
+      showToast('Room service request sent to hotel concierge!');
+      renderCustTab();
+    }
+
+    function toggleEditCustReview(id) {
+      const form = document.getElementById('edit-rev-form-' + id);
+      if (form) form.style.display = form.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function saveCustReviewEdit(e, id) {
+      e.preventDefault();
+      const rating = Number(document.getElementById('edit-rev-rating-' + id).value);
+      const comment = document.getElementById('edit-rev-comment-' + id).value.trim();
+      const reviews = StayEasyStore.getReviews().map((r) =>
+        r.id === id ? { ...r, rating, comment, date: getTodayISO(0) } : r
+      );
+      StayEasyStore.saveReviews(reviews);
+      showToast('Your review has been updated.');
+      renderCustTab();
+    }
+
+    function deleteCustReview(id) {
+      const reviews = StayEasyStore.getReviews().filter((r) => r.id !== id);
+      StayEasyStore.saveReviews(reviews);
+      showToast('Review deleted.');
+      renderCustTab();
+    }
+
+    function markCustNotifRead(id) {
+      const list = StayEasyStore.getNotifications().map((n) => (n.id === id ? { ...n, read: true } : n));
+      StayEasyStore.saveNotifications(list);
+      updateCustNotifBadge();
+      renderCustTab();
+    }
+
+    function markAllCustNotifsRead() {
+      const email = getCustomerEmail();
+      const list = StayEasyStore.getNotifications().map((n) =>
+        !n.guestEmail || n.guestEmail === 'all' || n.guestEmail.toLowerCase() === email ? { ...n, read: true } : n
+      );
+      StayEasyStore.saveNotifications(list);
+      updateCustNotifBadge();
+      showToast('All notifications marked as read.');
+      renderCustTab();
+    }
+
+    function submitSupportTicket(e) {
+      e.preventDefault();
+      const user = StayEasyStore.getCurrentUser() || { name: 'Aarav Deshmukh', email: 'customer@athithi.in' };
+      const tickets = StayEasyStore.getTickets();
+      const newId = 'TKT-' + Math.floor(1000 + Math.random() * 9000);
+      tickets.unshift({
+        id: newId,
+        guestName: user.name,
+        guestEmail: user.email,
+        category: document.getElementById('tkt-cat').value,
+        subject: document.getElementById('tkt-subj').value.trim(),
+        message: document.getElementById('tkt-msg').value.trim(),
+        status: 'Open',
+        adminReply: '',
+        createdAt: getTodayISO(0)
+      });
+      StayEasyStore.saveTickets(tickets);
+      showToast(`Support Ticket ${newId} submitted!`);
+      renderCustTab();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initStayEasyPage('customer');
+      const user = StayEasyStore.getCurrentUser();
+      const tabParam = new URLSearchParams(window.location.search).get('tab');
+      if (tabParam) currentCustTab = tabParam;
+
+      if (user) {
+        document.getElementById('cust-sidebar-name').textContent = user.name;
+        document.getElementById('cust-logout-btn').style.display = 'flex';
+        document.getElementById('cust-workspace').style.display = 'block';
+        switchCustTab(currentCustTab);
+        renderCustomerKPIs();
+      } else {
+        document.getElementById('cust-workspace').style.display = 'none';
+        pendingPanelTarget = 'customer';
+        openAuthModal(false, false);
+      }
+    });
+
+    window.onStayEasyDataChanged = () => {
+      renderCustomerKPIs();
+      renderCustTab();
+    };
+    window.onStayEasyLanguageChange = () => renderCustTab();
+  </script>
+</body>
+</html>

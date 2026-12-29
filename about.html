@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>About Us | Athithi Hospitality</title>
+  <meta name="description" content="Learn about Athithi Hospitality: our story since 2012, unique features, luxury facilities, and commitment to warm Indian hospitality.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="site-header" class="site-header"></header>
+
+  <section class="page-hero">
+    <h1 data-i18n="about_page_title">About Athithi Hospitality</h1>
+    <p data-i18n="about_page_sub">Crafting memorable stays across India with warmth, heritage, and modern comfort.</p>
+  </section>
+
+  <main>
+    <section class="section-wrap">
+      <div class="about-split">
+        <div class="about-gallery">
+          <img src="https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=800&q=85" alt="Athithi Luxury Suite">
+          <img src="https://images.unsplash.com/photo-1540541338287-41700207dee6?auto=format&fit=crop&w=800&q=85" alt="Athithi Poolside Lounge">
+          <div class="about-badge-float">
+            <strong>Since 2012</strong>
+            <span>14+ Years of Excellence</span>
+          </div>
+        </div>
+
+        <div class="about-content">
+          <p class="eyebrow" data-i18n="about_eyebrow">Our Story Since 2012</p>
+          <h2 data-i18n="about_title">Hospitality rooted in warmth, elegance, and trust.</h2>
+          <p data-i18n="about_p1">
+            Founded in 2012, Athithi began with a simple promise: to bridge timeless Indian hospitality with effortless digital convenience. Today, we curate premier beachfront resorts, royal heritage palaces, and tranquil mountain retreats across India.
+          </p>
+          <p data-i18n="about_p2">
+            From 24/7 concierge care and Ayurvedic wellness spas to high-speed fiber Wi-Fi and gourmet regional kitchens, every Athithi property is audited on 120+ quality standards.
+          </p>
+          <div class="about-stats">
+            <div class="stat-box"><strong>14+</strong><span data-i18n="about_stat_1">Years of Excellence</span></div>
+            <div class="stat-box"><strong>85K+</strong><span data-i18n="about_stat_2">Happy Guests</span></div>
+            <div class="stat-box"><strong>450+</strong><span>Hospitality Staff</span></div>
+            <div class="stat-box"><strong>99.2%</strong><span data-i18n="about_stat_3">Satisfaction Rate</span></div>
+          </div>
+          <button type="button" class="btn btn-accent" onclick="openBookingModal()" data-i18n="cta_btn">Book Your Stay Now</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-pale">
+      <div class="section-wrap">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Why Choose Athithi</p>
+            <h2>Unique Features &amp; Guest Promise</h2>
+          </div>
+        </div>
+        <div class="services-grid">
+          <div class="service-card">
+            <div class="service-icon">🏛️</div>
+            <h3>Curated Heritage &amp; Luxury</h3>
+            <p>Every hotel is hand-selected for architectural character, scenic beauty, and authentic local culture.</p>
+          </div>
+          <div class="service-card">
+            <div class="service-icon">🛡️</div>
+            <h3>120-Point Hygiene &amp; Safety</h3>
+            <p>Hospital-grade sanitization, 24/7 CCTV security, and certified food safety across all kitchens.</p>
+          </div>
+          <div class="service-card">
+            <div class="service-icon">💎</div>
+            <h3>Transparent Pricing</h3>
+            <p>No hidden charges. Instant GST invoices, UPI/Card checkout, and flexible free cancellation.</p>
+          </div>
+          <div class="service-card">
+            <div class="service-icon">🌿</div>
+            <h3>Eco-Conscious Stays</h3>
+            <p>Solar-heated pools, rainwater harvesting, EV charging bays, and zero single-use plastics.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-wrap">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">450+ Dedicated Employees Across India</p>
+          <h2>Our Hospitality Workforce</h2>
+        </div>
+        <p class="sub">Trained 5-star professionals delivering warm, round-the-clock care at every Athithi property.</p>
+      </div>
+      <div class="services-grid">
+        <div class="service-card">
+          <div class="service-icon">👨‍🍳</div>
+          <h3>140+ Culinary &amp; Chefs</h3>
+          <p>Master chefs, pastry artisans, and regional cuisine specialists crafting gourmet dining experiences.</p>
+        </div>
+        <div class="service-card">
+          <div class="service-icon">🎩</div>
+          <h3>120+ Concierge &amp; Butlers</h3>
+          <p>24/7 front-desk hosts, personal suite butlers, and curated travel planners for seamless stays.</p>
+        </div>
+        <div class="service-card">
+          <div class="service-icon">✨</div>
+          <h3>110+ Housekeeping Care</h3>
+          <p>Certified hygiene specialists maintaining our 120-point cleanliness and room-turndown standards.</p>
+        </div>
+        <div class="service-card">
+          <div class="service-icon">💆</div>
+          <h3>80+ Wellness &amp; Valet</h3>
+          <p>Ayurvedic spa therapists, certified pool lifeguards, chauffeurs, and 24/7 security &amp; valet staff.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script src="data.js"></script>
+  <script type="module" src="firebase-sync.js"></script>
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => initStayEasyPage('about'));
+  </script>
+</body>
+</html>

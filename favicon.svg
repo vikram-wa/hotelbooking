@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="athithi-bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0b3b36"/>
+      <stop offset="100%" stop-color="#195c4b"/>
+    </linearGradient>
+    <linearGradient id="athithi-gold" x1="16" y1="12" x2="48" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f3d28a"/>
+      <stop offset="100%" stop-color="#cf9238"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#athithi-bg)"/>
+  <rect x="4" y="4" width="56" height="56" rx="13" stroke="url(#athithi-gold)" stroke-opacity="0.38" stroke-width="1.5"/>
+  <!-- Stylized Architectural A / Hospitality Arch -->
+  <path d="M32 14L17 48H24.2L27.5 39.5H36.5L39.8 48H47L32 14ZM29.7 33.8L32 27.6L34.3 33.8H29.7Z" fill="#ffffff"/>
+  <!-- Lotus / Sun Crown Finial -->
+  <circle cx="32" cy="11.5" r="2.6" fill="url(#athithi-gold)"/>
+  <!-- Golden Threshold -->
+  <path d="M15 51H49" stroke="url(#athithi-gold)" stroke-width="2.6" stroke-linecap="round"/>
+</svg>
