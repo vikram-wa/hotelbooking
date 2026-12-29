@@ -79,8 +79,10 @@ async function syncCollection(name, items) {
     if (deletes.length) await Promise.all(deletes);
 
     window.AthithiFirebase.connected = true;
+    window.AthithiFirebase.lastError = null;
   } catch (err) {
     window.AthithiFirebase.lastError = err?.message || "Firestore write skipped";
+    console.warn("[AthithiFirebase] syncCollection error (" + name + "):", window.AthithiFirebase.lastError);
   }
 }
 
@@ -123,6 +125,7 @@ async function seedAndListen() {
         (err) => {
           window.AthithiFirebase.connected = false;
           window.AthithiFirebase.lastError = err?.message || "Firestore offline/rules";
+          console.warn("[AthithiFirebase] listener error (" + name + "):", window.AthithiFirebase.lastError);
         }
       );
     } catch (err) {
@@ -131,13 +134,22 @@ async function seedAndListen() {
   });
 }
 
+async function syncAllNow() {
+  for (const [name, cfg] of Object.entries(COLLECTIONS)) {
+    const items = JSON.parse(localStorage.getItem(cfg.lsKey) || "[]");
+    if (items.length) await syncCollection(name, items);
+  }
+  return { connected: window.AthithiFirebase.connected, lastError: window.AthithiFirebase.lastError };
+}
+
 window.AthithiFirebase = {
   app,
   db,
   collections: Object.values(COLLECTIONS).map((c) => c.colName),
   connected: false,
   lastError: null,
-  syncCollection
+  syncCollection,
+  syncAllNow
 };
 
 seedAndListen();
