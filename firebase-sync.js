@@ -50,9 +50,9 @@ function sanitizeDocId(raw) {
 }
 
 function preparePayload(name, item) {
-  const copy = { ...item, updatedAt: new Date().toISOString() };
-  if (name === "users") delete copy.password;
-  return copy;
+  const clean = JSON.parse(JSON.stringify({ ...item, updatedAt: new Date().toISOString() }));
+  if (name === "users") delete clean.password;
+  return clean;
 }
 
 async function syncCollection(name, items) {
