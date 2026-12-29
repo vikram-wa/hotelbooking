@@ -16,8 +16,8 @@ const firebaseConfig = {
   projectId: "hotelbooking-23eea",
   storageBucket: "hotelbooking-23eea.firebasestorage.app",
   messagingSenderId: "933711619657",
-  appId: "1:933711619657:web:ccfaba649baa55dcae8198",
-  measurementId: "G-WYVFZF6YNB"
+  appId: "1:933711619657:web:1adfd79315538cb7ae8198",
+  measurementId: "G-5SB0LV6B4L"
 };
 
 const app = initializeApp(firebaseConfig);
